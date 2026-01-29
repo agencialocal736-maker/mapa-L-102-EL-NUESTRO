@@ -1,0 +1,935 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
+    <meta name="theme-color" content="#1e293b">
+    <meta name="description" content="Command Center Electoral - Israel Obregón 2026">
+    <title>Israel Obregón | Command Center 6K</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        * { 
+            box-sizing: border-box; 
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+        }
+        
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            position: fixed;
+            touch-action: pan-y;
+        }
+        
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: #0f172a; 
+            color: white; 
+        }
+
+        /* ========== HEADER ========== */
+        header { 
+            background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+            padding: 16px 20px;
+            text-align: center; 
+            border-bottom: 3px solid #3b82f6; 
+            box-shadow: 0 2px 10px rgba(59, 130, 246, 0.3);
+            position: relative;
+            z-index: 1001;
+        }
+        
+        header h1 {
+            margin: 0 0 6px 0;
+            font-size: clamp(18px, 5vw, 28px);
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+            line-height: 1.2;
+        }
+        
+        .subtitle {
+            font-size: clamp(12px, 3vw, 14px);
+            opacity: 0.9;
+            color: #60a5fa;
+            font-weight: 500;
+        }
+
+        /* ========== LAYOUT PRINCIPAL ========== */
+        #app-container {
+            height: calc(100vh - 82px);
+            height: calc(100dvh - 82px); /* Dynamic viewport height para móviles */
+            display: flex;
+            position: relative;
+            overflow: hidden;
+        }
+
+        #map-container { 
+            flex: 1;
+            position: relative;
+            height: 100%;
+            width: 100%;
+        }
+
+        #map {
+            width: 100%;
+            height: 100%;
+        }
+
+        /* ========== DASHBOARD ========== */
+        #dashboard { 
+            width: 400px;
+            background: #0f172a;
+            border-left: 2px solid #334155;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        #dashboard-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+            overscroll-behavior: contain;
+        }
+
+        #dashboard-content::-webkit-scrollbar {
+            width: 8px;
+        }
+        
+        #dashboard-content::-webkit-scrollbar-track {
+            background: #1e293b;
+        }
+        
+        #dashboard-content::-webkit-scrollbar-thumb {
+            background: #3b82f6;
+            border-radius: 4px;
+        }
+
+        #dashboard-content::-webkit-scrollbar-thumb:hover {
+            background: #2563eb;
+        }
+
+        /* ========== BOTÓN FLOTANTE ========== */
+        #fab-button {
+            display: none;
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            width: 64px;
+            height: 64px;
+            background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+            border: none;
+            border-radius: 50%;
+            color: white;
+            font-size: 28px;
+            cursor: pointer;
+            box-shadow: 0 6px 20px rgba(59, 130, 246, 0.5);
+            z-index: 1002;
+            transition: all 0.3s ease;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #fab-button:active {
+            transform: scale(0.92);
+        }
+
+        #fab-button.active {
+            background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+            box-shadow: 0 6px 20px rgba(239, 68, 68, 0.5);
+        }
+
+        /* ========== OVERLAY ========== */
+        #overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.6);
+            z-index: 999;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        #overlay.active {
+            display: block;
+            opacity: 1;
+        }
+
+        /* ========== CARDS Y CONTENIDO ========== */
+        .kpi-card { 
+            background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+            padding: 18px;
+            border-radius: 12px;
+            margin-bottom: 16px;
+            border-left: 5px solid #3b82f6;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.3);
+            transition: all 0.2s ease;
+        }
+
+        .kpi-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 12px rgba(59, 130, 246, 0.4);
+        }
+
+        .kpi-card:active {
+            transform: translateY(0);
+        }
+
+        .kpi-value { 
+            font-size: clamp(24px, 5vw, 28px);
+            font-weight: 700;
+            color: #60a5fa;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .progress-bar-container {
+            background: #334155;
+            height: 12px;
+            border-radius: 6px;
+            margin-top: 8px;
+            overflow: hidden;
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .progress-bar {
+            background: linear-gradient(90deg, #3b82f6 0%, #60a5fa 100%);
+            height: 100%;
+            border-radius: 6px;
+            transition: width 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 0 8px rgba(59, 130, 246, 0.6);
+        }
+
+        .status-badge { 
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            display: inline-block;
+            margin: 4px 0;
+        }
+
+        .verde { background: #065f46; color: #34d399; }
+        .amarillo { background: #92400e; color: #fbbf24; }
+        .rojo { background: #7f1d1d; color: #f87171; }
+
+        h2 { 
+            color: #3b82f6;
+            margin: 0 0 20px 0;
+            font-size: clamp(20px, 4vw, 24px);
+            border-bottom: 2px solid #334155;
+            padding-bottom: 10px;
+            font-weight: 700;
+        }
+
+        h3 {
+            margin: 0 0 10px 0;
+            font-size: clamp(16px, 3.5vw, 18px);
+            color: #e2e8f0;
+            line-height: 1.4;
+            font-weight: 600;
+        }
+
+        .info-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin: 10px 0;
+            padding: 4px 0;
+            gap: 10px;
+        }
+
+        .info-label {
+            color: #94a3b8;
+            font-size: clamp(12px, 2.5vw, 13px);
+            font-weight: 500;
+        }
+
+        .info-value {
+            color: #e2e8f0;
+            font-weight: 600;
+            font-size: clamp(13px, 3vw, 14px);
+            text-align: right;
+        }
+
+        hr {
+            border: none;
+            border-top: 1px solid #334155;
+            margin: 14px 0;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+            margin-top: 12px;
+        }
+
+        .stat-box {
+            background: #334155;
+            padding: 12px;
+            border-radius: 8px;
+            text-align: center;
+            transition: transform 0.2s;
+        }
+
+        .stat-box:hover {
+            transform: scale(1.05);
+        }
+
+        .stat-label {
+            font-size: clamp(10px, 2vw, 11px);
+            color: #94a3b8;
+            margin-bottom: 6px;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+
+        .stat-value {
+            font-size: clamp(18px, 4vw, 22px);
+            font-weight: 700;
+            color: #60a5fa;
+        }
+
+        .welcome-message {
+            background: linear-gradient(135deg, #334155 0%, #1e293b 100%);
+            padding: 24px;
+            border-radius: 12px;
+            text-align: center;
+            color: #94a3b8;
+            border: 2px dashed #475569;
+        }
+
+        .welcome-message p {
+            margin: 10px 0;
+            line-height: 1.7;
+            font-size: clamp(13px, 3vw, 14px);
+        }
+
+        .highlight {
+            color: #60a5fa;
+            font-weight: 700;
+        }
+
+        .zona-badge {
+            background: #334155;
+            color: #60a5fa;
+            padding: 4px 10px;
+            border-radius: 5px;
+            font-size: clamp(10px, 2vw, 11px);
+            font-weight: 700;
+            margin-left: 8px;
+            white-space: nowrap;
+        }
+
+        /* ========== LEYENDA ========== */
+        .legend {
+            position: absolute;
+            top: 12px;
+            right: 12px;
+            background: rgba(15, 23, 42, 0.95);
+            backdrop-filter: blur(10px);
+            padding: 14px;
+            border-radius: 10px;
+            border: 1px solid #334155;
+            z-index: 1000;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.5);
+            max-width: 220px;
+        }
+
+        .legend-title {
+            font-weight: 700;
+            margin-bottom: 10px;
+            color: #60a5fa;
+            font-size: clamp(12px, 2.5vw, 13px);
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            margin: 7px 0;
+            font-size: clamp(11px, 2.5vw, 12px);
+            line-height: 1.4;
+        }
+
+        .legend-color {
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            margin-right: 8px;
+            border: 2px solid white;
+            flex-shrink: 0;
+        }
+
+        /* ========== DRAG INDICATOR ========== */
+        .drag-indicator {
+            display: none;
+            width: 50px;
+            height: 5px;
+            background: #475569;
+            border-radius: 3px;
+            margin: 12px auto 16px;
+        }
+
+        /* ========== RESPONSIVE - TABLET ========== */
+        @media (max-width: 1024px) and (min-width: 769px) {
+            #dashboard {
+                width: 340px;
+            }
+
+            #dashboard-content {
+                padding: 18px;
+            }
+
+            .legend {
+                max-width: 190px;
+                padding: 12px;
+            }
+        }
+
+        /* ========== RESPONSIVE - MÓVIL ========== */
+        @media (max-width: 768px) {
+            header {
+                padding: 14px 16px;
+            }
+
+            #app-container {
+                height: calc(100vh - 72px);
+                height: calc(100dvh - 72px);
+            }
+
+            #map-container {
+                width: 100%;
+            }
+
+            #dashboard {
+                position: fixed;
+                bottom: 0;
+                left: 0;
+                right: 0;
+                width: 100%;
+                height: 75vh;
+                height: 75dvh;
+                max-height: 75vh;
+                max-height: 75dvh;
+                border-left: none;
+                border-top: 3px solid #3b82f6;
+                border-radius: 24px 24px 0 0;
+                transform: translateY(100%);
+                z-index: 1000;
+                box-shadow: 0 -8px 32px rgba(0,0,0,0.6);
+            }
+
+            #dashboard.active {
+                transform: translateY(0);
+            }
+
+            #dashboard-content {
+                padding: 0 18px 20px 18px;
+            }
+
+            #fab-button {
+                display: flex;
+            }
+
+            .drag-indicator {
+                display: block;
+            }
+
+            .legend {
+                top: 10px;
+                left: 10px;
+                right: auto;
+                max-width: 170px;
+                padding: 10px;
+            }
+
+            .legend-item {
+                font-size: 10px;
+                margin: 5px 0;
+            }
+
+            .legend-color {
+                width: 14px;
+                height: 14px;
+            }
+
+            .kpi-card {
+                padding: 16px;
+                margin-bottom: 14px;
+            }
+
+            .stats-grid {
+                gap: 8px;
+            }
+
+            .stat-box {
+                padding: 10px;
+            }
+
+            .welcome-message {
+                padding: 20px;
+            }
+
+            /* Mejorar área táctil */
+            .status-badge {
+                padding: 8px 14px;
+                font-size: 11px;
+            }
+        }
+
+        /* ========== MÓVIL PEQUEÑO ========== */
+        @media (max-width: 480px) {
+            #dashboard {
+                height: 80vh;
+                height: 80dvh;
+                max-height: 80vh;
+                max-height: 80dvh;
+            }
+
+            #dashboard-content {
+                padding: 0 14px 18px 14px;
+            }
+
+            #fab-button {
+                width: 60px;
+                height: 60px;
+                font-size: 26px;
+                bottom: 20px;
+                right: 20px;
+            }
+
+            .legend {
+                max-width: 150px;
+                padding: 8px;
+                font-size: 10px;
+            }
+
+            .legend-title {
+                font-size: 11px;
+                margin-bottom: 8px;
+            }
+
+            .legend-item {
+                font-size: 9px;
+                margin: 4px 0;
+            }
+
+            .legend-color {
+                width: 12px;
+                height: 12px;
+            }
+        }
+
+        /* ========== LANDSCAPE MÓVIL ========== */
+        @media (max-width: 768px) and (orientation: landscape) {
+            #dashboard {
+                height: 85vh;
+                height: 85dvh;
+            }
+
+            header h1 {
+                font-size: 18px;
+            }
+
+            .subtitle {
+                font-size: 12px;
+            }
+        }
+
+        /* ========== ANIMACIONES ========== */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .kpi-card {
+            animation: fadeIn 0.4s ease-out;
+        }
+
+        /* ========== TOUCH IMPROVEMENTS ========== */
+        @media (hover: none) {
+            .kpi-card:hover {
+                transform: none;
+            }
+            
+            .stat-box:hover {
+                transform: none;
+            }
+        }
+
+        /* ========== LEAFLET CUSTOMIZATION ========== */
+        .leaflet-container {
+            background: #0f172a;
+        }
+
+        .leaflet-popup-content-wrapper {
+            background: #1e293b;
+            color: white;
+            border-radius: 8px;
+        }
+
+        .leaflet-popup-tip {
+            background: #1e293b;
+        }
+
+        /* ========== ACCESIBILIDAD ========== */
+        @media (prefers-reduced-motion: reduce) {
+            * {
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: 0.01ms !important;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>🎯 ISRAEL OBREGÓN | CÁMARA 2026</h1>
+    <div class="subtitle">Meta Aguachica: 6,000 Votos | 14 Puestos Estratégicos</div>
+</header>
+
+<div id="overlay"></div>
+
+<button id="fab-button" aria-label="Abrir panel de control">
+    <span id="fab-icon">📊</span>
+</button>
+
+<div id="app-container">
+    <div id="map-container">
+        <div id="map"></div>
+        <div class="legend">
+            <div class="legend-title">📊 Estado de Puestos</div>
+            <div class="legend-item">
+                <div class="legend-color" style="background: #10b981;"></div>
+                <span>Verde: Meta alcanzable</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background: #f59e0b;"></div>
+                <span>Amarillo: Requiere esfuerzo</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background: #ef4444;"></div>
+                <span>Rojo: Prioridad crítica</span>
+            </div>
+        </div>
+    </div>
+    
+    <div id="dashboard">
+        <div class="drag-indicator"></div>
+        <div id="dashboard-content">
+            <h2>📈 Panel de Control</h2>
+            
+            <div class="kpi-card">
+                <div class="info-label">Progreso Meta Global</div>
+                <div class="kpi-value">3,213 / 6,000</div>
+                <div class="info-row" style="margin-top: 8px;">
+                    <span class="info-label">Porcentaje:</span>
+                    <span class="info-value" style="color: #60a5fa;">53.55%</span>
+                </div>
+                <div class="progress-bar-container">
+                    <div class="progress-bar" style="width: 53.55%;"></div>
+                </div>
+                <div class="info-row" style="margin-top: 12px;">
+                    <span class="info-label">Votos faltantes:</span>
+                    <span class="info-value" style="color: #fbbf24;">2,787</span>
+                </div>
+            </div>
+
+            <div class="kpi-card">
+                <div class="info-label">Distribución por Estado</div>
+                <div class="stats-grid">
+                    <div class="stat-box" style="background: #065f46;">
+                        <div class="stat-label">Verde</div>
+                        <div class="stat-value" style="color: #34d399;">6</div>
+                    </div>
+                    <div class="stat-box" style="background: #92400e;">
+                        <div class="stat-label">Amarillo</div>
+                        <div class="stat-value" style="color: #fbbf24;">3</div>
+                    </div>
+                    <div class="stat-box" style="background: #7f1d1d;">
+                        <div class="stat-label">Rojo</div>
+                        <div class="stat-value" style="color: #f87171;">5</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-label">Total</div>
+                        <div class="stat-value">14</div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="detail-panel">
+                <div class="welcome-message">
+                    <p><strong class="highlight">👆 Toca un puesto del mapa</strong></p>
+                    <p>Para ver análisis estratégico detallado, métricas de rendimiento y objetivos específicos</p>
+                    <p style="margin-top: 14px; font-size: 12px; opacity: 0.9;">💡 Los colores indican la prioridad estratégica de cada puesto</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+    // ========== CONFIGURACIÓN INICIAL ==========
+    const isMobile = window.innerWidth <= 768;
+    const isSmallMobile = window.innerWidth <= 480;
+    
+    // ========== INICIALIZAR MAPA ==========
+    const map = L.map('map', {
+        zoomControl: false,
+        attributionControl: true
+    }).setView([8.310, -73.615], isMobile ? 13 : 14);
+    
+    // Agregar control de zoom
+    L.control.zoom({
+        position: isMobile ? 'bottomleft' : 'topright'
+    }).addTo(map);
+    
+    // Tile layer
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+        attribution: '© OpenStreetMap | Israel Obregón 2026',
+        maxZoom: 19,
+        minZoom: 12
+    }).addTo(map);
+
+    // ========== DATASET DE PUESTOS ==========
+    const puestos = [
+        // ZONA 02
+        { nombre: "Col. Nuestra Señora", votos: 639, pct: 12.73, meta: 1350, zona: "02", lat: 8.314800, lng: -73.609700, status: "verde" },
+        { nombre: "I.E. San Miguel", votos: 553, pct: 9.72, meta: 1150, zona: "02", lat: 8.313500, lng: -73.605800, status: "verde" },
+        { nombre: "Escuela La Unión", votos: 312, pct: 6.93, meta: 650, zona: "02", lat: 8.310000, lng: -73.608000, status: "amarillo" },
+        { nombre: "Col. La Victoria", votos: 210, pct: 7.44, meta: 450, zona: "02", lat: 8.313500, lng: -73.608000, status: "amarillo" },
+        { nombre: "I.E. Villa de Paraguay", votos: 196, pct: 16.07, meta: 400, zona: "02", lat: 8.317200, lng: -73.608200, status: "verde" },
+        { nombre: "Sede J.A. Padilla Cabarcas", votos: 29, pct: 11.15, meta: 80, zona: "02", lat: 8.319500, lng: -73.606500, status: "verde" },
+        
+        // ZONA 01
+        { nombre: "Col. Jorge E. Gaitán", votos: 296, pct: 5.65, meta: 620, zona: "01", lat: 8.306800, lng: -73.621300, status: "amarillo" },
+        { nombre: "Esc. Sagrado Corazón", votos: 243, pct: 5.03, meta: 510, zona: "01", lat: 8.298000, lng: -73.621300, status: "rojo" },
+        { nombre: "Col. Nacional Jose María", votos: 230, pct: 4.0, meta: 480, zona: "01", lat: 8.306000, lng: -73.627200, status: "rojo" },
+        { nombre: "Col. Guillermo León Valencia", votos: 229, pct: 5.49, meta: 480, zona: "01", lat: 8.310500, lng: -73.619500, status: "rojo" },
+        { nombre: "I.E. Gabriela Mistral", votos: 46, pct: 3.91, meta: 100, zona: "01", lat: 8.310800, lng: -73.614500, status: "rojo" },
+        { nombre: "I.T. Industrial Laureano G.", votos: 20, pct: 5.52, meta: 45, zona: "01", lat: 8.313000, lng: -73.636300, status: "amarillo" },
+        
+        // ZONA 90
+        { nombre: "Esc. Urbana Mixta No. 1", votos: 206, pct: 9.46, meta: 430, zona: "90", lat: 8.310200, lng: -73.626300, status: "verde" },
+        
+        // ZONA 98
+        { nombre: "Cárcel", votos: 4, pct: 12.5, meta: 10, zona: "98", lat: 8.303200, lng: -73.626500, status: "verde" }
+    ];
+
+    // ========== FUNCIONES AUXILIARES ==========
+    function getMarkerSize(meta) {
+        const baseSize = isSmallMobile ? 7 : isMobile ? 9 : 11;
+        if (meta >= 1000) return baseSize + 5;
+        if (meta >= 500) return baseSize + 3;
+        if (meta >= 200) return baseSize + 1;
+        return baseSize;
+    }
+
+    function getAnalisisEstrategico(puesto) {
+        const progreso = (puesto.votos / puesto.meta * 100).toFixed(1);
+        const crecimientoRequerido = puesto.meta - puesto.votos;
+        const pctCrecimiento = ((crecimientoRequerido / puesto.votos) * 100).toFixed(1);
+        
+        let prioridad = "";
+        let estrategia = "";
+        let accion = "";
+        
+        if (puesto.status === "verde") {
+            prioridad = "📊 MANTENER Y CONSOLIDAR";
+            estrategia = "Puesto con buen rendimiento histórico. Estrategia: reforzar la base actual y expandir a nuevos simpatizantes en el sector.";
+            accion = "Mantener comunicación con líderes locales y asegurar la movilización el día de las elecciones.";
+        } else if (puesto.status === "amarillo") {
+            prioridad = "⚡ INTENSIFICAR CAMPAÑA";
+            estrategia = "Requiere mayor esfuerzo de movilización. Estrategia: identificar líderes comunitarios y organizar eventos focalizados.";
+            accion = "Programar jornadas de puerta a puerta y eventos comunitarios en las próximas 2 semanas.";
+        } else {
+            prioridad = "🚨 PRIORIDAD MÁXIMA";
+            estrategia = "Necesita intervención inmediata. Estrategia: asignar equipo dedicado, contacto directo puerta a puerta y presencia constante.";
+            accion = "Asignar equipo permanente, realizar censo de simpatizantes y crear plan de contacto diario.";
+        }
+        
+        return { progreso, crecimientoRequerido, pctCrecimiento, prioridad, estrategia, accion };
+    }
+
+    // ========== CREAR MARCADORES ==========
+    puestos.forEach(p => {
+        const color = p.status === 'verde' ? '#10b981' : p.status === 'amarillo' ? '#f59e0b' : '#ef4444';
+        const size = getMarkerSize(p.meta);
+        
+        const marker = L.circleMarker([p.lat, p.lng], {
+            radius: size,
+            fillColor: color,
+            color: "#fff",
+            weight: 2,
+            fillOpacity: 0.85,
+            className: 'pulse-marker'
+        }).addTo(map);
+
+        // Tooltip
+        marker.bindTooltip(
+            `<div style="text-align: center;">
+                <strong>${p.nombre}</strong><br>
+                <span style="color: #94a3b8;">Zona ${p.zona} | ${p.votos} votos</span>
+            </div>`, 
+            {
+                permanent: false,
+                direction: 'top',
+                offset: [0, -10]
+            }
+        );
+
+        // Click event
+        marker.on('click', () => {
+            const analisis = getAnalisisEstrategico(p);
+            
+            document.getElementById('detail-panel').innerHTML = `
+                <div class="kpi-card" style="border-left-color: ${color}; margin-top: 0;">
+                    <h3>${p.nombre}<span class="zona-badge">Zona ${p.zona}</span></h3>
+                    <span class="status-badge ${p.status}">${p.status.toUpperCase()}</span>
+                    
+                    <hr>
+                    
+                    <div class="info-row">
+                        <span class="info-label">Votos 2023:</span>
+                        <span class="info-value">${p.votos} <span style="font-size:10px; color:#94a3b8;">(${p.pct}%)</span></span>
+                    </div>
+                    
+                    <div class="info-row">
+                        <span class="info-label">Meta 2026:</span>
+                        <span class="info-value" style="color:#60a5fa;">${p.meta} votos</span>
+                    </div>
+                    
+                    <div class="info-row">
+                        <span class="info-label">Progreso:</span>
+                        <span class="info-value">${analisis.progreso}%</span>
+                    </div>
+                    
+                    <div class="progress-bar-container">
+                        <div class="progress-bar" style="width: ${analisis.progreso}%;"></div>
+                    </div>
+                    
+                    <hr>
+                    
+                    <div class="stats-grid">
+                        <div class="stat-box">
+                            <div class="stat-label">Faltantes</div>
+                            <div class="stat-value" style="color: #fbbf24;">${analisis.crecimientoRequerido}</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-label">Crecimiento</div>
+                            <div class="stat-value" style="color: ${analisis.pctCrecimiento > 100 ? '#f87171' : '#34d399'};">+${analisis.pctCrecimiento}%</div>
+                        </div>
+                    </div>
+                    
+                    <hr>
+                    
+                    <div style="margin-top: 15px;">
+                        <div style="font-weight: bold; color: ${color}; margin-bottom: 10px; font-size: clamp(12px, 3vw, 14px);">
+                            ${analisis.prioridad}
+                        </div>
+                        <div style="font-size: clamp(12px, 2.8vw, 13px); line-height: 1.6; color: #cbd5e1;">
+                            ${analisis.estrategia}
+                        </div>
+                    </div>
+                    
+                    <div style="margin-top: 16px; padding: 14px; background: #334155; border-radius: 8px; font-size: clamp(11px, 2.5vw, 12px);">
+                        <strong style="color: #60a5fa;">💡 Acción Recomendada:</strong>
+                        <p style="margin: 8px 0 0 0; color: #cbd5e1; line-height: 1.6;">
+                            ${analisis.accion}
+                        </p>
+                    </div>
+                </div>
+            `;
+            
+            // En móvil, abrir panel automáticamente
+            if (isMobile) {
+                openDashboard();
+            }
+            
+            // Hacer zoom al puesto
+            map.setView([p.lat, p.lng], isMobile ? 15 : 16, {
+                animate: true,
+                duration: 0.5
+            });
+        });
+    });
+
+    // ========== CONTROLES DEL PANEL (MÓVIL) ==========
+    const fabButton = document.getElementById('fab-button');
+    const dashboard = document.getElementById('dashboard');
+    const overlay = document.getElementById('overlay');
+    const fabIcon = document.getElementById('fab-icon');
+
+    function openDashboard() {
+        dashboard.classList.add('active');
+        overlay.classList.add('active');
+        fabButton.classList.add('active');
+        fabIcon.textContent = '✕';
+        document.body.style.overflow = 'hidden';
+    }
+
+    function closeDashboard() {
+        dashboard.classList.remove('active');
+        overlay.classList.remove('active');
+        fabButton.classList.remove('active');
+        fabIcon.textContent = '📊';
+        document.body.style.overflow = '';
+    }
+
+    fabButton.addEventListener('click', () => {
+        if (dashboard.classList.contains('active')) {
+            closeDashboard();
+        } else {
+            openDashboard();
+        }
+    });
+
+    overlay.addEventListener('click', closeDashboard);
+
+    // Cerrar con ESC
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && dashboard.classList.contains('active')) {
+            closeDashboard();
+        }
+    });
+
+    // ========== GESTIÓN DE RESIZE ==========
+    let resizeTimer;
+    window.addEventListener('resize', () => {
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(() => {
+            map.invalidateSize();
+            
+            // Cerrar panel si cambia a desktop
+            if (window.innerWidth > 768 && dashboard.classList.contains('active')) {
+                closeDashboard();
+            }
+        }, 250);
+    });
+
+    // ========== PREVENIR ZOOM ACCIDENTAL EN MÓVIL ==========
+    let lastTouchEnd = 0;
+    document.addEventListener('touchend', (e) => {
+        const now = Date.now();
+        if (now - lastTouchEnd <= 300) {
+            e.preventDefault();
+        }
+        lastTouchEnd = now;
+    }, false);
+
+    // ========== LOG DE INICIALIZACIÓN ==========
+    console.log('🎯 Command Center 6K - Sistema cargado exitosamente');
+    console.log(`📱 Dispositivo: ${isMobile ? 'Móvil' : 'Desktop'}`);
+    console.log(`📊 Total puestos: ${puestos.length}`);
+    console.log(`✅ Verde: 6 | ⚠️ Amarillo: 3 | 🚨 Rojo: 5`);
+</script>
+
+</body>
+</html>
